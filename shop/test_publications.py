@@ -117,3 +117,18 @@ class PublicationTests(TestCase):
                 send.assert_not_called()
             send.assert_called_once()
             self.assertEqual(Publication.objects.get(product=self.product,channel='telegram').status,'sent')
+
+    def test_vercel_admin_dispatch_resumes_existing_queue_without_duplicate(self):
+        from types import SimpleNamespace
+        from django.test import override_settings,RequestFactory
+        from django.contrib.admin.sites import AdminSite
+        from .admin import ProductAdmin
+        PublicationSettings.objects.create(telegram_enabled=True,telegram_chat_id='@channel')
+        model_admin=ProductAdmin(Product,AdminSite())
+        form=SimpleNamespace(instance=self.product,cleaned_data={'publish_telegram':True},save_m2m=lambda:None)
+        with override_settings(IS_VERCEL=True),patch.dict(os.environ,{'TELEGRAM_BOT_TOKEN':'123:fake-token'}),patch.object(model_admin,'message_user'),patch('shop.publications.send_telegram',return_value=[42]) as send:
+            existing,_=request_publication(self.product,'telegram')
+            with self.captureOnCommitCallbacks(execute=True):model_admin.save_related(RequestFactory().post('/admin/'),form,[],True)
+            existing.refresh_from_db();self.assertEqual(existing.status,'sent')
+            with self.captureOnCommitCallbacks(execute=True):model_admin.save_related(RequestFactory().post('/admin/'),form,[],True)
+            send.assert_called_once()

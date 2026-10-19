@@ -113,7 +113,7 @@ class ProductAdmin(admin.ModelAdmin):
             if not form.cleaned_data.get(field):continue
             try:
                 publication,created=request_publication(form.instance,channel,repeat=form.cleaned_data.get('repeat_publication',False))
-                if created and channel=='telegram':
+                if channel=='telegram' and publication.status in ['waiting','queued']:
                     from django.conf import settings
                     from django.db import transaction
                     from .publications import dispatch_admin_publication
