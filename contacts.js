@@ -7,7 +7,9 @@ let storeContacts = [
   {name:'Email', label:'Электронная почта', description:'Для вопросов о товарах и сотрудничестве', email:true, url:''}
 ];
 function mountStoreContacts(){
-  const root=document.querySelector('#store-socials');if(!root)return;
+  const root=document.querySelector('#store-socials');
+  const dialogRoot=document.querySelector('#contact-dialog-links');
+  if(root)root.replaceChildren();if(dialogRoot)dialogRoot.replaceChildren();
   storeContacts.forEach((contact,index)=>{
     let url=null;try{const parsed=new URL(contact.url);if(parsed.protocol==='https:'||(contact.email&&parsed.protocol==='mailto:'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.pathname)))url=parsed.href}catch{}
     const element=document.createElement(url?'a':'button');element.className='store-social'+(index===0?' featured':'');
@@ -16,7 +18,10 @@ function mountStoreContacts(){
     const title=document.createElement('strong');title.textContent=contact.label;
     const description=document.createElement('span');description.textContent=contact.description;
     const status=document.createElement('small');status.textContent=url?(contact.email?'Написать письмо ↗':'Перейти ↗'):(contact.email?'Адрес скоро появится':'Ссылка скоро появится');
-    element.append(title,description,status);root.append(element);
+    element.append(title,description,status);if(root)root.append(element);
+    if(url&&dialogRoot)dialogRoot.append(element.cloneNode(true));
   });
+  const description=document.querySelector('#contact-dialog-description');
+  if(description)description.textContent=dialogRoot?.children.length?'Выбери удобный способ связи или присоединяйся к нашим группам.':'Контакты пока не добавлены. Загляни сюда позже.';
 }
 window.storeReady.then(data=>{if(data)storeContacts=data.contacts;mountStoreContacts()});
