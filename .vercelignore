@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+.env.*
+*.sqlite3
+*.sqlite3-*
+media
+output
+tmp
+backups
+*-preview.png
+*-saved.png
+__pycache__

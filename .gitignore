@@ -8,3 +8,14 @@ media/
 staticfiles/
 .DS_Store
 .admin-credentials.txt
+
+.env.*
+!.env.example
+!.env.production.example
+.vercel/
+output/
+tmp/
+*-preview.png
+*-saved.png
+backups/
+*.dump

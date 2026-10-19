@@ -30,7 +30,9 @@ function hydrateStore(data){
   if(!data){
     products.forEach(p=>{p.discountPercent=p.old>p.price?Math.floor((p.old-p.price)*100/p.old):0;if(p.badge?.includes('%'))p.badge='' });
     // Keep the static prototype usable but make its mode explicit.
-    const notice=document.createElement('div');notice.className='api-notice';notice.textContent=location.port==='8001'?'Не удалось загрузить данные магазина. Обнови страницу или проверь запуск Django.':'Режим макета: локальный API недоступен. Изменения из админки появятся после запуска Django.';if(location.port==='8001')products.splice(0,products.length);document.body.prepend(notice);return;
+    const production=!['localhost','127.0.0.1'].includes(location.hostname);
+    if(production)products.splice(0,products.length);
+    const notice=document.createElement('div');notice.className='api-notice';notice.textContent=(production||location.port==='8001')?'Не удалось загрузить данные магазина. Обнови страницу или проверь запуск Django.':'Режим макета: локальный API недоступен. Изменения из админки появятся после запуска Django.';if(location.port==='8001')products.splice(0,products.length);document.body.prepend(notice);return;
   }
   products.splice(0,products.length,...data.products);
   if(typeof categoryBanners!=='undefined'){Object.keys(categoryBanners).forEach(key=>delete categoryBanners[key]);Object.assign(categoryBanners,data.banners)}
