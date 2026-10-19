@@ -171,6 +171,14 @@ class ProductMedia(OrderedModel):
     alt = models.CharField('Описание',max_length=250,blank=True)
     class Meta(OrderedModel.Meta):
         verbose_name='Фото или видео'; verbose_name_plural='Фото и видео'
+    def save(self,*args,**kwargs):
+        from .media_optimization import optimize_upload
+        for name,kind in [('file',self.kind),('poster','image')]:
+            field=getattr(self,name)
+            if field and not field._committed:
+                optimized=optimize_upload(field,kind)
+                if optimized is not field:setattr(self,name,optimized)
+        super().save(*args,**kwargs)
     def __str__(self): return self.alt or f'{self.get_kind_display()} #{self.pk}'
     def clean(self):
         if not self.file and not self.url: raise ValidationError('Загрузите файл или задайте путь.')

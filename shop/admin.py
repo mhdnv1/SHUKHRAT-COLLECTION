@@ -26,7 +26,7 @@ class ProductForm(forms.ModelForm):
     prepare_whatsapp = forms.BooleanField(label='Подготовить для WhatsApp-группы',required=False,help_text='Подготовить текст и медиа. Вы отправите их в группу вручную.')
     repeat_publication = forms.BooleanField(label='Повторная публикация',required=False,help_text='Создать новый пост, если товар уже публиковался. Без этой галочки дубликат не отправится.')
 
-    upload_media = MultipleFileField(label='Добавить несколько фото и видео', required=False, help_text='Выберите сразу несколько файлов. Фото: JPG, PNG, WEBP, GIF, AVIF. Видео: MP4, WEBM, MOV. До 150 МБ на файл; порядок меняется ниже.')
+    upload_media = MultipleFileField(label='Добавить несколько фото и видео', required=False, help_text='Выберите сразу несколько файлов. Фото: JPG, PNG, WEBP, GIF, AVIF. Видео: MP4, WEBM, MOV. До 150 МБ на файл. Фото оптимизируются до WebP, максимум 2000 px; видео до MP4, максимум 1920 px при наличии FFmpeg. Если файл не уменьшился или обработка не удалась, сохраняется оригинал. Порядок меняется ниже.')
     class Meta:
         model=Product; fields='__all__'; labels={'is_active':'Опубликовать на сайте'}
     def __init__(self,*args,**kwargs):
