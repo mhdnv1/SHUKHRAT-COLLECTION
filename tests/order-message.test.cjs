@@ -1,0 +1,13 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {buildOrderMessage,prepareOrderURL}=require('../order-message.js');
+const product={id:14,sku:'SH-0014',brand:'Nike',name:'Пара & стиль',sizeSystem:'EU',sizeMeasurements:{42:26.5},inStock:true};
+const message=buildOrderMessage(product,'42','http://localhost:8001/product.html?id=14&tracking=test#details');
+test('Draft identifies product and selected size, with canonical link',()=>{assert.match(message,/Nike Пара & стиль/);assert.match(message,/Артикул: SH-0014/);assert.match(message,/Размер: 42 EU \(длина стопы 26,5 см\)/);assert.match(message,/product.html\?id=14$/);assert.ok(!message.includes('tracking'))});
+test('No size is invented when nothing was selected',()=>assert.ok(!buildOrderMessage(product,null,'https://example.com/product.html').includes('Размер:')));
+test('WhatsApp encodes the draft once and preserves phone',()=>{const result=prepareOrderURL('https://wa.me/79990000000?text=old',message);const url=new URL(result.url);assert.equal(url.searchParams.get('text'),message);assert.equal(url.pathname,'/79990000000');assert.ok(result.prefilled)});
+test('WhatsApp API link retains phone and unrelated parameters',()=>{const url=new URL(prepareOrderURL('https://api.whatsapp.com/send?phone=79990000000&source=shop',message).url);assert.equal(url.searchParams.get('phone'),'79990000000');assert.equal(url.searchParams.get('source'),'shop');assert.equal(url.searchParams.get('text'),message)});
+test('Telegram opens recipient chat, not share dialog or profile',()=>{const result=prepareOrderURL('https://t.me/shop_owner?profile',message);const url=new URL(result.url);assert.equal(url.pathname,'/shop_owner');assert.equal(url.searchParams.get('text'),message);assert.ok(!url.searchParams.has('profile'));assert.ok(result.prefilled)});
+test('Invite and business links use manual-copy fallback',()=>{for(const url of ['https://t.me/+InviteHash','https://t.me/joinchat/hash','https://t.me/m/business','https://wa.me/message/code']){const result=prepareOrderURL(url,message);assert.ok(result.messenger);assert.equal(result.prefilled,false)}});
+test('Other marketplaces are unchanged; unsafe URLs rejected',()=>{assert.equal(prepareOrderURL('https://www.avito.ru/item/123',message).url,'https://www.avito.ru/item/123');assert.equal(prepareOrderURL('javascript:alert(1)',message).url,'')});
+
+test('Clothing never adds stale shoe measurements to order draft',()=>{const draft=buildOrderMessage({...product,productType:'clothing',sizeSystem:'INT'},'42','https://example.com/product.html?id=14');assert.ok(!draft.includes('длина стопы'));assert.match(draft,/42 INT/)});

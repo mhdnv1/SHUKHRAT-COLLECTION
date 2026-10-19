@@ -1,0 +1,18 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div style="max-width:900px">
+<p><a href="{% url 'admin:shop_product_change' publication.product_id %}">← Вернуться к товару {{ publication.product.sku }}</a> · <a href="{% url 'admin:shop_publication_changelist' %}">Все публикации</a></p>
+<h2>{{ publication.get_channel_display }} — {{ publication.get_status_display }}</h2>
+{% if publication.target %}<p>Назначение: <strong>{{ publication.target }}</strong></p>{% endif %}
+{% if publication.error %}<p class="errornote">{{ publication.error }}</p>{% endif %}
+{% if publication.channel == 'whatsapp' %}<p>Публикация в WhatsApp выполняется вручную. Скопируйте текст, скачайте медиа и отправьте в свою группу. Сайт не отправляет сообщение автоматически.</p>{% else %}<p>Это сохранённый текст поста. Для отправки нужны подключённый бот, ID группы и работающий обработчик. Обычное сохранение товара не создаёт повторный пост.</p>{% endif %}
+<label for="publication-text"><b>Текст публикации</b></label>
+<textarea readonly id="publication-text" style="display:block;width:100%;box-sizing:border-box;min-height:340px;margin:12px 0;font:14px/1.7 sans-serif;padding:16px">{{ publication.text }}</textarea>
+<p><button type="button" class="button" id="copy-post">Скопировать текст</button> <a class="button" href="{% url 'admin:shop_publication_download' publication.pk %}">Скачать текст и медиа ZIP</a> {% if group_url %}<a class="button" href="{{ group_url }}" target="_blank" rel="noopener noreferrer">Открыть группу ↗</a>{% endif %}</p>
+<p id="copy-status" role="status"></p>
+<div style="display:flex;flex-wrap:wrap;gap:15px;margin:25px 0">{% for item in media_items %}<div style="width:200px">{% if item.type == 'video' %}<video src="{{ item.src }}" controls preload="metadata" style="width:200px;height:200px;object-fit:contain"></video>{% else %}<img src="{{ item.src }}" alt="{{ item.alt }}" style="width:200px;height:200px;object-fit:contain">{% endif %}<p><a href="{{ item.src }}" download target="_blank" rel="noopener noreferrer">Открыть файл {{ forloop.counter }} ↗</a></p></div>{% endfor %}</div>
+{% if can_confirm %}<form method="post" action="{% url 'admin:shop_publication_confirm' publication.pk %}">{% csrf_token %}<button class="button" type="submit">Я отправил пост в WhatsApp-группу</button></form>{% endif %}
+{% if publication.sent_at %}<p>Дата: {{ publication.sent_at }}. {{ publication.error }}</p>{% endif %}
+</div>
+<script>document.querySelector('#copy-post').onclick=async()=>{const input=document.querySelector('#publication-text');try{await navigator.clipboard.writeText(input.value);document.querySelector('#copy-status').textContent='Текст скопирован'}catch{input.focus();input.select();document.querySelector('#copy-status').textContent='Нажмите Ctrl+C или ⌘C, чтобы скопировать выделенный текст'}};</script>
+{% endblock %}
