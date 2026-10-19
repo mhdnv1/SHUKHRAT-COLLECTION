@@ -92,3 +92,28 @@ class PublicationTests(TestCase):
         response=self.client.get(reverse('admin:shop_product_change',args=[self.product.pk]))
         for label in ['Опубликовать на сайте','Опубликовать в Telegram-группе','Подготовить для WhatsApp-группы','Повторная публикация']:
             self.assertContains(response,label)
+    def test_targeted_dispatch_does_not_send_older_requests(self):
+        PublicationSettings.objects.create(telegram_enabled=True,telegram_chat_id='@channel')
+        with patch.dict(os.environ,{'TELEGRAM_BOT_TOKEN':'123:fake-token'}),patch('shop.publications.send_telegram',return_value=[42]) as send:
+            older,_=request_publication(self.product,'telegram')
+            other=Product.objects.create(name='Other',category=self.product.category,brand=self.product.brand,price=100)
+            selected,_=request_publication(other,'telegram')
+            self.assertTrue(process_one(publication_id=selected.pk))
+            older.refresh_from_db();selected.refresh_from_db()
+            self.assertEqual(older.status,'queued');self.assertEqual(selected.status,'sent')
+            self.assertEqual(send.call_args.args[0].pk,selected.pk)
+            self.assertFalse(process_one(publication_id=selected.pk));send.assert_called_once()
+    def test_vercel_admin_dispatch_runs_after_commit(self):
+        from types import SimpleNamespace
+        from django.test import override_settings,RequestFactory
+        from django.contrib.admin.sites import AdminSite
+        from .admin import ProductAdmin
+        PublicationSettings.objects.create(telegram_enabled=True,telegram_chat_id='@channel')
+        model_admin=ProductAdmin(Product,AdminSite())
+        form=SimpleNamespace(instance=self.product,cleaned_data={'publish_telegram':True},save_m2m=lambda:None)
+        with override_settings(IS_VERCEL=True),patch.dict(os.environ,{'TELEGRAM_BOT_TOKEN':'123:fake-token'}),patch.object(model_admin,'message_user'),patch('shop.publications.send_telegram',return_value=[42]) as send:
+            with self.captureOnCommitCallbacks(execute=True):
+                model_admin.save_related(RequestFactory().post('/admin/'),form,[],True)
+                send.assert_not_called()
+            send.assert_called_once()
+            self.assertEqual(Publication.objects.get(product=self.product,channel='telegram').status,'sent')

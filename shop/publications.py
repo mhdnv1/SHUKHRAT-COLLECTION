@@ -117,14 +117,16 @@ def send_telegram(publication, token):
     messages=result['result'] if isinstance(result['result'],list) else [result['result']]
     return [item['message_id'] for item in messages]
 
-def process_one():
+def process_one(publication_id=None):
     from datetime import timedelta
     Publication.objects.filter(status='sending',updated_at__lt=timezone.now()-timedelta(minutes=5)).update(status='uncertain',error='Обработчик не подтвердил доставку. Проверьте группу перед повтором.')
     config,token,ready=configuration()
     if not ready:return False
     # Waiting requests may be released when the owner connects a bot.
-    Publication.objects.filter(channel='telegram',status='waiting').update(status='queued',target=config.telegram_chat_id)
-    publication=Publication.objects.filter(channel='telegram',status='queued').select_related('product__category__parent','product__brand').first()
+    candidates=Publication.objects.filter(channel='telegram')
+    if publication_id is not None:candidates=candidates.filter(pk=publication_id)
+    candidates.filter(status='waiting').update(status='queued',target=config.telegram_chat_id)
+    publication=candidates.filter(status='queued').select_related('product__category__parent','product__brand').first()
     if not publication:return False
     if not Publication.objects.filter(pk=publication.pk,status='queued').update(status='sending',updated_at=timezone.now()):return True
     product=publication.product
@@ -138,3 +140,18 @@ def process_one():
         except Exception:publication.status='uncertain';publication.error='Непредвиденная ошибка. Проверьте группу перед повторной отправкой.'
     publication.save(update_fields=['status','message_ids','sent_at','error','updated_at'])
     return True
+
+
+def dispatch_admin_publication(publication_id,request,model_admin):
+    """Only an explicit admin save schedules this callback, after its DB transaction commits."""
+    from django.contrib import messages
+    try:
+        process_one(publication_id=publication_id)
+        publication=Publication.objects.get(pk=publication_id)
+        level=messages.SUCCESS if publication.status=='sent' else messages.WARNING
+        text=f'Telegram: {publication.get_status_display()}.'
+        if publication.error:text+=' '+publication.error
+        if publication.status=='waiting':text+=' Проверьте токен Vercel и настройки публикаций.'
+        model_admin.message_user(request,text,level)
+    except Exception:
+        model_admin.message_user(request,'Не удалось проверить отправку Telegram. Откройте публикацию и проверьте канал перед повтором.',messages.WARNING)

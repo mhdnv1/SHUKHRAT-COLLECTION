@@ -113,6 +113,12 @@ class ProductAdmin(admin.ModelAdmin):
             if not form.cleaned_data.get(field):continue
             try:
                 publication,created=request_publication(form.instance,channel,repeat=form.cleaned_data.get('repeat_publication',False))
+                if created and channel=='telegram':
+                    from django.conf import settings
+                    from django.db import transaction
+                    from .publications import dispatch_admin_publication
+                    if settings.IS_VERCEL:
+                        transaction.on_commit(lambda pk=publication.pk:dispatch_admin_publication(pk,request,self))
                 self.message_user(request,f'{publication.get_channel_display()}: {publication.get_status_display()}.',messages.SUCCESS if created else messages.INFO)
             except PublicationError as error:self.message_user(request,str(error),messages.ERROR)
     @admin.display(description='Статусы и предпросмотр')
